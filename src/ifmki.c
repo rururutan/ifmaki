@@ -21,9 +21,9 @@
 const int NumInfo = 4;			/* プラグイン情報の情報数 */
 const LPCSTR PluginInfo[] = {	/* プラグイン情報 */
 	"00IN",
-	"MKI to DIB filter ver." IFMKI_VERSION " (C) Ru^3",
+	"MAKI to DIB filter ver." IFMKI_VERSION " (C) Ru^3",
 	"*.mki",
-	"Mki"
+	"MAKI"
 };
 
 

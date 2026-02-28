@@ -28,8 +28,8 @@ LANGUAGE LANG_NEUTRAL, SUBLANG_NEUTRAL
 //
 
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION 0,21,215,0
- PRODUCTVERSION 0,21,215,0
+ FILEVERSION 0,10,0,0
+ PRODUCTVERSION 0,10,0,0
  FILEFLAGSMASK 0x3fL
 #ifdef _DEBUG
  FILEFLAGS 0x1L
@@ -44,7 +44,7 @@ BEGIN
     BEGIN
         BLOCK "00000000"
         BEGIN
-            VALUE "FileDescription", "Maki Plug-in for Susie32/64\0"
+            VALUE "FileDescription", "MAKI Plug-in for Susie32/64\0"
             VALUE "FileVersion", "0.10\0"
             VALUE "InternalName", "IFMKI\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 Ru^3\0"
