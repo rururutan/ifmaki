@@ -14,12 +14,12 @@
 #include "spibase.h"
 #include "mki2bmp.h"
 
-#define IFMKI_VERSION	"0.10"		/* ƒo[ƒWƒ‡ƒ“ */
+#define IFMKI_VERSION	"0.10"		/* ãƒãƒ¼ã‚¸ãƒ§ãƒ³ */
 
 
-/* ƒOƒ[ƒoƒ‹•Ï” */
-const int NumInfo = 4;			/* ƒvƒ‰ƒOƒCƒ“î•ñ‚Ìî•ñ” */
-const LPCSTR PluginInfo[] = {	/* ƒvƒ‰ƒOƒCƒ“î•ñ */
+/* ã‚°ãƒ­ãƒ¼ãƒãƒ«å¤‰æ•° */
+const int NumInfo = 4;			/* ãƒ—ãƒ©ã‚°ã‚¤ãƒ³æƒ…å ±ã®æƒ…å ±æ•° */
+const LPCSTR PluginInfo[] = {	/* ãƒ—ãƒ©ã‚°ã‚¤ãƒ³æƒ…å ± */
 	"00IN",
 	"MAKI to DIB filter ver." IFMKI_VERSION " (C) Ru^3",
 	"*.mki",
@@ -27,23 +27,23 @@ const LPCSTR PluginInfo[] = {	/* ƒvƒ‰ƒOƒCƒ“î•ñ */
 };
 
 
-/* ƒvƒƒgƒ^ƒCƒvéŒ¾ */
+/* ãƒ—ãƒ­ãƒˆã‚¿ã‚¤ãƒ—å®£è¨€ */
 int IsSupportedFormat(LPBYTE, DWORD, LPCSTR);
 int GetImageInfo(SPI_FILE *, PictureInfo *);
 int GetImage(SPI_FILE *, HANDLE *, HANDLE *, SPIPROC, LONG_PTR);
 
 /*
-**		.mki ƒtƒ@ƒCƒ‹‚©‚Ç‚¤‚©ƒ`ƒFƒbƒN‚·‚é
+**		.mki ãƒ•ã‚¡ã‚¤ãƒ«ã‹ã©ã†ã‹ãƒã‚§ãƒƒã‚¯ã™ã‚‹
 */
 int IsSupportedFormat(LPBYTE buf, DWORD rbytes, LPCSTR filename)
 {
-	if (rbytes < 1096) return FALSE;	/* Mkiƒtƒ@ƒCƒ‹‚Ì(Å¬)ƒTƒCƒY */
+	if (rbytes < 1096) return FALSE;	/* Mkiãƒ•ã‚¡ã‚¤ãƒ«ã®(æœ€å°)ã‚µã‚¤ã‚º */
 	return (memcmp(buf, "MAKI01", 6) == 0);
 }
 
 
 /*
-**		.mki ƒtƒ@ƒCƒ‹‚ÌŠeíî•ñ‚ğ“¾‚é
+**		.mki ãƒ•ã‚¡ã‚¤ãƒ«ã®å„ç¨®æƒ…å ±ã‚’å¾—ã‚‹
 */
 int GetImageInfo(SPI_FILE *fp, PictureInfo *lpInfo)
 {
@@ -136,7 +136,7 @@ static int create_4bit_dib(const uint8_t* screen,
 
 
 /*
-**		.mki ƒtƒ@ƒCƒ‹‚Ì‰æ‘œ‚ğ“WŠJ‚·‚é
+**		.mki ãƒ•ã‚¡ã‚¤ãƒ«ã®ç”»åƒã‚’å±•é–‹ã™ã‚‹
 */
 int GetImage(SPI_FILE *fp, HANDLE *pHBInfo, HANDLE *pHBImg,
              SPIPROC lpProgCallback, LONG_PTR lData)
