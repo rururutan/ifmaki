@@ -14,7 +14,7 @@
 #include "spibase.h"
 #include "mki2bmp.h"
 
-#define IFMKI_VERSION	"0.10"		/* バージョン */
+#define IFMKI_VERSION	"0.20"		/* バージョン */
 
 
 /* グローバル変数 */
