@@ -45,6 +45,12 @@ static inline uint16_t be16(const uint8_t *p)
     return ((uint16_t)p[0] << 8) | p[1];
 }
 
+/** Read a 16-bit value stored in little-endian order. */
+static inline uint16_t le16(const uint8_t *p)
+{
+    return (uint16_t)(p[0] | ((uint16_t)p[1] << 8));
+}
+
 /**
  * @brief Parse the MKI header from the data buffer.
  *
@@ -82,15 +88,29 @@ static int parse_header(const uint8_t *data, size_t data_len, MKIHeader *hdr)
 static int parse_palette(const uint8_t *data, size_t data_len,
                          uint8_t palette[16][3])
 {
+    int x68k_palette;
+
     if (data_len < MKI_HEADER_SIZE + MKI_PALETTE_SIZE)
         return -1;
 
     const uint8_t *p = data + MKI_HEADER_SIZE; /* offset 48 */
+    x68k_palette = memcmp(data + 8, "X68K", 4) == 0;
 
     for (int i = 0; i < 16; ++i) {
-        palette[i][0] = p[i * 3 + 1]; /* R */
-        palette[i][1] = p[i * 3 + 0]; /* G */
-        palette[i][2] = p[i * 3 + 2]; /* B */
+        uint8_t r = p[i * 3 + 1];
+        uint8_t g = p[i * 3 + 0];
+        uint8_t b = p[i * 3 + 2];
+        /* PC-98-class MKI stores 4-bit components with the low nibble filled
+         * with ones (except zero). X68000 images use finer palette values and
+         * must retain all stored bits. */
+        if (!x68k_palette) {
+            r = (uint8_t)((r & 0xf0) | (r >> 4));
+            g = (uint8_t)((g & 0xf0) | (g >> 4));
+            b = (uint8_t)((b & 0xf0) | (b >> 4));
+        }
+        palette[i][0] = r; /* R */
+        palette[i][1] = g; /* G */
+        palette[i][2] = b; /* B */
     }
     return 0;
 }
@@ -100,12 +120,12 @@ static int parse_palette(const uint8_t *data, size_t data_len,
  *
  * @param flagA          Pointer to the FlagA data (1000 bytes).
  * @param flagB          Pointer to the FlagB data (variable length).
- * @param flagB_len      Length of FlagB data in bytes.
+ * @param flagB_avail    Length of FlagB data in bytes.
  * @param virt           Output buffer (320×400 bytes) to be filled.
  * @return 0 on success, negative on failure.
  */
 static int build_virtual_screen(const uint8_t *flagA,
-                               const uint8_t *flagB, size_t flagB_len,
+                               const uint8_t *flagB, size_t flagB_avail,
                                uint8_t *virt)
 {
     memset(virt, 0, 320 * 400);
@@ -123,7 +143,7 @@ static int build_virtual_screen(const uint8_t *flagA,
         if (!bit)
             continue;
 
-        if (flagB_idx + 1 >= flagB_len)
+        if (flagB_idx + 1 >= flagB_avail)
             return -1;
 
         uint16_t block_data = ((uint16_t)flagB[flagB_idx] << 8) | flagB[flagB_idx + 1];
@@ -149,23 +169,34 @@ static int build_virtual_screen(const uint8_t *flagA,
  *
  * @param virt          Pointer to the 320×320 virtual screen.
  * @param pixelA        Pointer to PixelDataA (upper 200 lines).
- * @param pixelA_len    Length of PixelDataA in bytes.
+ * @param pixelA_avail  Length of PixelDataA in bytes.
  * @param pixelB        Pointer to PixelDataB (lower 200 lines).
- * @param pixelB_len    Length of PixelDataB in bytes.
+ * @param pixelB_avail  Length of PixelDataB in bytes.
  * @param screen        Output buffer (640×400 bytes) to be filled.
  * @return 0 on success, negative on failure.
  */
 static int build_actual_screen(const uint8_t *virt,
-                               const uint8_t *pixelA, size_t pixelA_len,
-                               const uint8_t *pixelB, size_t pixelB_len,
+                               const uint8_t *pixelA, size_t pixelA_avail,
+                               const uint8_t *pixelB, size_t pixelB_avail,
                                uint8_t *screen)
 {
     size_t idxA = 0, idxB = 0;
 
     for (int y = 0; y < 400; ++y) {
-        const uint8_t *stream = (y < 200) ? pixelA : pixelB;
-        size_t stream_len = (y < 200) ? pixelA_len : pixelB_len;
-        size_t stream_idx = (y < 200) ? idxA : idxB;
+        const uint8_t* stream;
+        size_t* pidx;
+        size_t avail;
+
+        if (y < 200) {
+            stream = pixelA;
+            pidx = &idxA;
+            avail = pixelA_avail;
+        }
+        else {
+            stream = pixelB;
+            pidx = &idxB;
+            avail = pixelB_avail;
+        }
 
         for (int vx = 0; vx < 320; ++vx) {
             int vbit = virt[y * 320 + vx];
@@ -175,17 +206,17 @@ static int build_actual_screen(const uint8_t *virt,
                 screen[y * 640 + rx]     = 0;
                 screen[y * 640 + rx + 1] = 0;
             } else {
-                if (stream_idx >= stream_len)
+                if (*pidx >= avail)
                     return -1;
-                uint8_t p = stream[stream_idx++];
+                uint8_t p = stream[(*pidx)++];
                 screen[y * 640 + rx]     = (p >> 4) & 0x0F;
                 screen[y * 640 + rx + 1] = p & 0x0F;
             }
         }
         if (y < 200)
-            idxA = stream_idx;
+            idxA = (*pidx);
         else
-            idxB = stream_idx;
+            idxB = (*pidx);
     }
     return 0;
 }
@@ -411,6 +442,11 @@ static bool mki_parse_header_from_memory(const uint8_t* data,
     hdr->x_end = be16(&data[44]);
     hdr->y_end = be16(&data[46]);
 
+    /* check range */
+//    if (hdr->flagb_size >= 0x3E80) return false;
+//    if (hdr->pixela_size >= 0xFA00) return false;
+//    if (hdr->pixelb_size >= 0xFA00) return false;
+
     return true;
 }
 
@@ -445,6 +481,27 @@ bool mki_decode_to_screen(const uint8_t *data, size_t data_len,
     if (!mki_parse_header_from_memory(data, data_len, hdr))
         return false;
 
+    /* Some early encoders wrote only the three section sizes in host
+     * (little-endian) byte order. Prefer the specified big-endian values,
+     * but accept the swapped sizes when the specified layout cannot fit and
+     * the swapped layout accounts for the complete file. */
+    {
+        const size_t fixed_size = MKI_HEADER_SIZE + MKI_PALETTE_SIZE + MKI_FLAGA_SIZE;
+        size_t be_total = fixed_size + (size_t)hdr->flagb_size +
+                          hdr->pixela_size + hdr->pixelb_size;
+        if (be_total > data_len) {
+            uint16_t flagb_le = le16(&data[32]);
+            uint16_t pixela_le = le16(&data[34]);
+            uint16_t pixelb_le = le16(&data[36]);
+            size_t le_total = fixed_size + (size_t)flagb_le + pixela_le + pixelb_le;
+            if (le_total != data_len)
+                return false;
+            hdr->flagb_size = flagb_le;
+            hdr->pixela_size = pixela_le;
+            hdr->pixelb_size = pixelb_le;
+        }
+    }
+
     /* ---- parse palette ---- */
     if (parse_palette(data, data_len, palette) < 0)
         return false;
@@ -454,22 +511,24 @@ bool mki_decode_to_screen(const uint8_t *data, size_t data_len,
 
     const uint8_t *flagA = data + MKI_HEADER_SIZE + MKI_PALETTE_SIZE;
     const uint8_t *flagB = data + offset;
-    offset += hdr->flagb_size;
 
-    const uint8_t *pixelA = data + offset;
+    size_t flagB_avail = data_len - offset;
+    offset += hdr->flagb_size;   /* 目安として進める */
+
+    const uint8_t* pixelA = (offset < data_len) ? data + offset : NULL;
+    size_t pixelA_avail = (offset < data_len) ? data_len - offset : 0;
     offset += hdr->pixela_size;
 
-    const uint8_t *pixelB = data + offset;
+    const uint8_t* pixelB = (offset < data_len) ? data + offset : NULL;
+    size_t pixelB_avail = (offset < data_len) ? data_len - offset : 0;
 
-    if (offset + hdr->pixelb_size > data_len)
-        return false;
 
     /* ---- virtual screen ---- */
     virt = (uint8_t *)calloc(320 * 400, 1);
     if (!virt)
         goto error;
 
-    if (build_virtual_screen(flagA, flagB, hdr->flagb_size, virt) < 0)
+    if (build_virtual_screen(flagA, flagB, flagB_avail, virt) < 0)
         goto error;
 
     /* ---- actual screen (4bit index per byte) ---- */
@@ -478,8 +537,8 @@ bool mki_decode_to_screen(const uint8_t *data, size_t data_len,
         goto error;
 
     if (build_actual_screen(virt,
-                            pixelA, hdr->pixela_size,
-                            pixelB, hdr->pixelb_size,
+                            pixelA, pixelA_avail,
+                            pixelB, pixelB_avail,
                             screen) < 0)
         goto error;
 
